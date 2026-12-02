@@ -83,12 +83,12 @@
         <div class="channel on"><span class="dot"></span><div><h3>Telegram</h3><p>Menu com botões e comandos como <code>/novo</code> e <code>/chamados</code>. Texto, áudio, foto, vídeo e documento. A conta é vinculada pelo próprio número de celular.</p></div></div>
         <div class="channel on"><span class="dot"></span><div><h3>Painel web</h3><p>Login com Google, tema claro e escuro, pensado também para o celular. Registro, atendimento, resolução, inventário e administração.</p></div></div>
         <div class="channel on"><span class="dot"></span><div><h3>Zabbix</h3><p>Monitora a infraestrutura e abre o chamado por webhook. A recuperação fecha automaticamente.</p></div></div>
-        <div class="channel on"><span class="dot"></span><div><h3>WhatsApp</h3><p>Pela ponte WAHA, com o mesmo menu do Telegram em forma de enquete clicável. Texto, áudio, foto, vídeo e documento, com as mesmas regras.</p></div></div>
-        <div class="channel on"><span class="dot"></span><div><h3>Signal</h3><p>Mesmo menu e mesmas regras, via signal-cli. O número é vinculado por QR code em Admin → Canais.</p></div></div>
+        <div class="channel on"><span class="dot"></span><div><h3>WhatsApp</h3><p>Pela ponte WAHA, com o mesmo menu do Telegram numa lista de opções. Texto, áudio, foto, vídeo e documento, com as mesmas regras.</p></div></div>
+        <div class="channel on"><span class="dot"></span><div><h3>Signal</h3><p>Mesmo menu, em forma de enquete clicável, e mesmas regras, via signal-cli. O número é vinculado por QR code em Admin → Canais.</p></div></div>
       </div>
     </div>
     <div class="stats">
-      <div><b>175</b><span>testes automatizados no backend e no bot</span></div>
+      <div><b>179</b><span>testes automatizados no backend e no bot</span></div>
       <div><b>9</b><span>contêineres: db · redis · api · worker · beat · bot · web · waha · signal (os dois últimos opcionais)</span></div>
       <div><b>5</b><span>migrações Alembic, aplicadas na subida da API</span></div>
       <div><b>0</b><span>áudios enviados para fora: Whisper roda local</span></div>
@@ -281,8 +281,8 @@
         <p>Nova versão do vídeo, com 6 min 34 s: começa pela história de um fim de semana sem registro, mostra a proposta e segue com as 13 cenas da simulação. Narrado, com legendas e capítulos nesta página.</p>
       </details>
       <details open>
-        <summary><span class="h-n final">13</span><span class="h-t"><time>24 nov</time><strong>C4 Model v7.0</strong></span></summary>
-        <p>A arquitetura passa a registrar o que veio depois da v6.1: WhatsApp de volta pela ponte WAHA, Signal como canal, vínculo dos números por QR code e o painel com Bootstrap 5. A implantação ganhou instalador para Windows e Linux e contêineres que voltam sozinhos quando o Docker reinicia, e as notificações ao vivo (ws-relay) se reconectam quando o Redis cai. 175 testes automatizados.</p>
+        <summary><span class="h-n final">13</span><span class="h-t"><time>01 dez</time><strong>C4 Model v7.0</strong></span></summary>
+        <p>A arquitetura passa a registrar o que veio depois da v6.1: WhatsApp de volta pela ponte WAHA, Signal como canal, vínculo dos números por QR code e o painel com Bootstrap 5. A implantação ganhou instalador para Windows e Linux e contêineres que voltam sozinhos quando o Docker reinicia, e as notificações ao vivo (ws-relay) se reconectam quando o Redis cai. Correções depois do uso real: aviso do sistema na conversa “Você” não vira mais chamado, o Signal deixou de encher o disco com arquivos temporários e o WhatsApp mostra as opções numa lista. 179 testes automatizados.</p>
       </details>
     </div>
   </section>

@@ -46,7 +46,7 @@ svg.arr{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:non
 .ni{font-size:19px;margin-bottom:4px;line-height:1}
 .nn{font-size:11.5px;font-weight:600;line-height:1.3;margin-bottom:3px}
 .nt{font-size:9.5px;font-style:italic;opacity:.7;margin-bottom:4px}
-.nd{font-size:10px;line-height:1.5;opacity:.85}
+.nd{font-size:10px;line-height:1.5;opacity:.85;overflow-wrap:anywhere}
 .dh{font-size:9px;margin-top:5px;padding:2px 7px;border-radius:8px;background:rgba(255,255,255,.07);opacity:.75}
 .person{background:var(--person-f);border-color:var(--person-s);color:var(--person-t)}
 .sys   {background:var(--sys-f);   border-color:var(--sys-s);   color:var(--sys-t)}
@@ -103,7 +103,7 @@ pre{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radiu
   <div id="breadcrumb"><b>Contexto do Sistema</b></div>
   <div id="lvlpill">N1</div>
   <div class="hint">🔍 Clique nas caixas para detalhar</div>
-  <div style="font-size:10px;color:var(--muted);margin-left:auto;padding-right:8px;white-space:nowrap" title="v7.0: multicanal (WhatsApp pela ponte WAHA, Signal), vínculo por QR code e instalador. Base: versão final v6.1, revisada por recomendação do Prof. Dr. Diego Kreutz">v7.0 · <b style="color:var(--tg-t)">multicanal</b> · rec. Prof. Dr. Diego Kreutz · 175 testes · <a href="https://github.com/douglaslautert/cesup_incidentes" target="_blank" rel="noopener" style="color:var(--tg-t)">github.com/douglaslautert/cesup_incidentes</a></div>
+  <div style="font-size:10px;color:var(--muted);margin-left:auto;padding-right:8px;white-space:nowrap" title="v7.0: multicanal (WhatsApp pela ponte WAHA, Signal), vínculo por QR code e instalador. Base: versão final v6.1, revisada por recomendação do Prof. Dr. Diego Kreutz">v7.0 · <b style="color:var(--tg-t)">multicanal</b> · rec. Prof. Dr. Diego Kreutz · 179 testes · <a href="https://github.com/douglaslautert/cesup_incidentes" target="_blank" rel="noopener" style="color:var(--tg-t)">github.com/douglaslautert/cesup_incidentes</a></div>
 </header>
 <div class="wrap" id="wrap"></div>
 <script>
@@ -135,7 +135,8 @@ function mksvg(W,H){
   return s;
 }
 function ar(svg,x1,y1,x2,y2,lbl,bend,zabbix){
-  const mx=(x1+x2)/2,my=(y1+y2)/2;
+  // bend: true = curva com controle na altura média; número = altura do ponto de controle (contorna caixas)
+  const mx=(x1+x2)/2,my=typeof bend==='number'?bend:(y1+y2)/2;
   const p=document.createElementNS('http://www.w3.org/2000/svg','path');
   const col=zabbix?'#cc5500':'#3a4a6a';
   const mkr=zabbix?'url(#ahz)':'url(#ah)';
@@ -154,6 +155,33 @@ function ar(svg,x1,y1,x2,y2,lbl,bend,zabbix){
     t.setAttribute('x',mx);t.setAttribute('y',my+2.5);t.setAttribute('fill',zabbix?'#cc5500':'#607090');
     t.setAttribute('font-size','9.5');t.setAttribute('text-anchor','middle');t.setAttribute('font-family',"'Inter',system-ui,sans-serif");
     t.textContent=lbl;svg.appendChild(t);
+    (svg._lbls||(svg._lbls=[])).push({x1,y1,x2,y2,my,bend,tw,bg,t});
+  }
+}
+// Depois de desenhar: desliza cada rótulo ao longo da própria seta até um ponto livre de caixas,
+// legenda, títulos de limite e outros rótulos (os nós crescem com o texto; o meio da seta nem sempre é livre).
+function ajustarRotulos(c){
+  const svg=c.querySelector('svg.arr'); if(!svg||!svg._lbls)return;
+  const C=c.getBoundingClientRect(), k=C.width/c.offsetWidth||1;
+  const rel=el=>{const r=el.getBoundingClientRect();return{l:(r.left-C.left)/k,t:(r.top-C.top)/k,r:(r.right-C.left)/k,b:(r.bottom-C.top)/k}};
+  const obst=[...c.querySelectorAll('.node,.leg,.bnd-lbl')].map(rel);
+  const meus=new Set(svg._lbls.map(g=>g.t));
+  for(const tx of svg.querySelectorAll('text')) if(!meus.has(tx)){const b=tx.getBBox();obst.push({l:b.x,t:b.y,r:b.x+b.width,b:b.y+b.height})}
+  const bate=(a,o,p=2)=>a.l<o.r+p&&o.l<a.r+p&&a.t<o.b+p&&o.t<a.b+p;
+  const ponto=(g,u)=>{if(!g.bend)return[g.x1+(g.x2-g.x1)*u,g.y1+(g.y2-g.y1)*u];
+    const v=1-u;return[v*v*v*g.x1+3*v*v*u*g.x1+3*v*u*u*g.x2+u*u*u*g.x2, v*v*v*g.y1+3*v*v*u*g.my+3*v*u*u*g.my+u*u*u*g.y2]};
+  const us=[.5,.42,.58,.34,.66,.27,.73,.2,.8,.14,.86,.09,.91];
+  const postos=[];
+  // setas curtas primeiro: têm menos pontos livres; as longas acham outro lugar
+  const ordem=[...svg._lbls].sort((a,b)=>Math.hypot(a.x2-a.x1,a.y2-a.y1)-Math.hypot(b.x2-b.x1,b.y2-b.y1));
+  for(const g of ordem){
+    let melhor=null,menor=1e9;
+    for(const u of us){const[x,y]=ponto(g,u);const r={l:x-g.tw/2,t:y-8,r:x+g.tw/2,b:y+5};
+      const n=obst.filter(o=>bate(r,o)).length+postos.filter(o=>bate(r,o)).length;
+      if(n<menor){menor=n;melhor={x,y,r}} if(n===0)break;}
+    g.bg.setAttribute('x',melhor.x-g.tw/2);g.bg.setAttribute('y',melhor.y-8);
+    g.t.setAttribute('x',melhor.x);g.t.setAttribute('y',melhor.y+2.5);
+    postos.push(melhor.r);
   }
 }
 function leg(items){
@@ -172,7 +200,7 @@ function renderLevel(id,label){
   $('breadcrumb').innerHTML=chain.map((h,i)=>i<chain.length-1?`<span style="opacity:.45">${h.label}</span> <span style="opacity:.3">›</span> `:`<b>${h.label}</b>`).join('');
   $('backBtn').disabled=hist.length===0;
   const fn=LEVELS[id];
-  if(fn){const r=fn();$('wrap').appendChild(r);}
+  if(fn){const r=fn();$('wrap').appendChild(r);ajustarRotulos(r);}
 }
 
 // ── N1 ───────────────────────────────────────────────────────────────────────
@@ -188,7 +216,7 @@ LEVELS.n1=()=>{
   // sistema
   c.appendChild(nd({id:'sis',x:290,y:230,w:200,icon:'📋',name:'Sistema de Incidentes',type:'[Sistema — escopo]',desc:'Registro conversacional de incidentes e inventário do datacenter universitário',th:'sys',drill:'n2',hint:'ver contêineres'}));
   // externos (baixo): os três canais de chat primeiro
-  c.appendChild(nd({id:'wa', x:20, y:480,w:150,icon:'💬',name:'WhatsApp',          type:'[Sistema Externo]',desc:'Número do bot pareado por QR code (WhatsApp Web, ponte WAHA)',th:'wa new',drill:'n4-waha',hint:'ver canal'}));
+  c.appendChild(nd({id:'wa', x:20, y:480,w:150,icon:'💬',name:'WhatsApp',          type:'[Sistema Externo]',desc:'Número do bot pareado por QR code (WhatsApp Web, ponte WAHA); opções em lista',th:'wa new',drill:'n4-waha',hint:'ver canal'}));
   c.appendChild(nd({id:'sg', x:185,y:480,w:150,icon:'🔵',name:'Signal',            type:'[Sistema Externo]',desc:'Conta vinculada por QR code (aparelho vinculado, signal-cli)',th:'sg new',drill:'n4-sig',hint:'ver canal'}));
   c.appendChild(nd({id:'tg', x:350,y:480,w:150,icon:'✈️',name:'Telegram Bot API', type:'[Sistema Externo]',desc:'@incidentes_dtic_unipampa_bot; long polling, sem URL pública',th:'tg',drill:'n4-tga',hint:'ver canal'}));
   c.appendChild(nd({id:'st', x:515,y:480,w:150,icon:'🎙️',name:'Whisper local',    type:'[faster-whisper]', desc:'Transcrição de áudio e da trilha de vídeos, com vocabulário de TI',th:'ext',drill:'n4-stt',hint:'ver detalhes'}));
@@ -326,7 +354,7 @@ LEVELS['n3-bot']=()=>{
 
   // Coluna A — canais de entrada
   c.appendChild(nd({id:'whr',x:40, y:40, w:160,icon:'📩',name:'Webhook Receiver',  type:'[WhatsApp Cloud API]',desc:'POST /webhook/whatsapp; HMAC-SHA256. Conta Meta bloqueada',th:'off',drill:'n4-whr',hint:'ver código'}));
-  c.appendChild(nd({id:'wha',x:40, y:215,w:160,icon:'🔗',name:'WAHA Adapter',      type:'[Componente · waha.py]',desc:'POST /webhook/waha (rede interna, HMAC-SHA512); enquete no lugar dos botões',th:'wa new',drill:'n4-waha',hint:'ver código'}));
+  c.appendChild(nd({id:'wha',x:40, y:215,w:160,icon:'🔗',name:'WAHA Adapter',      type:'[Componente · waha.py]',desc:'POST /webhook/waha (rede interna, HMAC-SHA512); opções em lista "Ver opções"',th:'wa new',drill:'n4-waha',hint:'ver código'}));
   c.appendChild(nd({id:'tga',x:40, y:375,w:160,icon:'✈️',name:'Telegram Adapter',  type:'[Componente · telegram.py]',desc:'Long polling (getUpdates); vincula a conta pelo contato',th:'tg',drill:'n4-tga',hint:'ver código'}));
   c.appendChild(nd({id:'sga',x:40, y:520,w:160,icon:'🔵',name:'Signal Adapter',    type:'[Componente · sinal.py]',desc:'Polling GET /v1/receive; enquete no lugar dos botões',th:'sg new',drill:'n4-sig',hint:'ver código'}));
   // Coluna B — identificação, interpretação, chamada
@@ -336,7 +364,7 @@ LEVELS['n3-bot']=()=>{
   // Coluna C — mídia, anexos, resposta
   c.appendChild(nd({id:'mdl',x:500,y:70, w:160,icon:'⬇️',name:'Media Downloader',  type:'[Componente]',desc:'Baixa áudio, foto, vídeo e documento (Telegram, WAHA, signal-cli ou Graph API)',th:'wa',drill:'n4-mdl',hint:'ver código'}));
   c.appendChild(nd({id:'gan',x:500,y:280,w:160,icon:'📎',name:'Gerenciador de Anexos', type:'[Componente · processor.py]',desc:'Janela de 10 min: junta arquivos ao chamado/cadastro recente ou guarda para o próximo relato',th:'api',drill:'n4-gan',hint:'ver código'}));
-  c.appendChild(nd({id:'snd',x:500,y:490,w:160,icon:'📤',name:'Senders',          type:'[Componente]',desc:'Telegram (teclado), WAHA e Signal (texto + enquete); WA Cloud em mock',th:'tg',drill:'n4-was',hint:'ver código'}));
+  c.appendChild(nd({id:'snd',x:500,y:490,w:160,icon:'📤',name:'Senders',          type:'[Componente]',desc:'Telegram (teclado), WhatsApp (lista "Ver opções"), Signal (enquete); WA Cloud em mock',th:'tg',drill:'n4-was',hint:'ver código'}));
   // Coluna D — transcrição
   c.appendChild(nd({id:'stt',x:730,y:70, w:170,icon:'🎙️',name:'STT Adapter',       type:'[Componente]',desc:'faster-whisper local "small" (CPU int8) com hotwords de TI; trilha de áudio de vídeos',th:'ai',drill:'n4-stt',hint:'ver código'}));
 
@@ -383,14 +411,14 @@ LEVELS['n3-web']=()=>{
   c.appendChild(nd({id:'ntf',x:680, y:70, w:160,icon:'🔔',name:'Notificações WS',      type:'[Componente]',desc:'WebSocket com a API; atualiza incidentes em tempo real sem recarregar a página',th:'api',drill:'n4-ntf',hint:'ver código'}));
 
   // Linha 2 — views principais
-  c.appendChild(nd({id:'inc',x:50,  y:310,w:160,icon:'📋',name:'Incidentes View',     type:'[Componente]',desc:'Lista, filtra e registra; detalhe com anexos (foto, vídeo, documento) e botão Baixar; badges Web/WhatsApp/Telegram/Signal/Zabbix',th:'web',drill:'n4-inc',hint:'ver código'}));
+  c.appendChild(nd({id:'inc',x:50,  y:310,w:160,icon:'📋',name:'Incidentes View',     type:'[Componente]',desc:'Lista, filtra e registra; detalhe com anexos (foto, vídeo, documento) e botão Baixar; badges Web, WhatsApp, Telegram, Signal e Zabbix',th:'web',drill:'n4-inc',hint:'ver código'}));
   c.appendChild(nd({id:'inv',x:260, y:310,w:160,icon:'🖥️',name:'Inventário View',     type:'[Componente]',desc:'Lista ativos; upload de foto com preview; exibe resultado do OCR',th:'web',drill:'n4-inv',hint:'ver código'}));
   c.appendChild(nd({id:'adm',x:470, y:310,w:160,icon:'🛡️',name:'Admin Panel',         type:'[Componente]',desc:'Usuários, permissões, SLAs, canais com QR code (WhatsApp/Signal), fila de notificações, auditoria e relatórios',th:'web',drill:'n4-adm',hint:'ver código'}));
   c.appendChild(nd({id:'apc',x:680, y:310,w:160,icon:'🔌',name:'API Client',           type:'[Componente]',desc:'Wrapper axios; injeta JWT; intercepta 401/403; trata erros globalmente',th:'api',drill:'n4-apc-web',hint:'ver código'}));
 
   // Setas
   // Login → Router
-  ar(svg, 210, 107, 260, 107, 'JWT obtido');
+  ar(svg, 210, 107, 260, 107, 'JWT');
   // Router → views (distribui)
   ar(svg, cx(260,160), 190, cx(50,160),  310, 'navega');
   ar(svg, cx(260,160), 190, cx(260,160), 310, 'navega');
@@ -422,7 +450,7 @@ LEVELS['n3-api']=()=>{
   c.appendChild(bnd({x:20,y:20,w:860,h:880,label:'API Backend — Componentes'}));
   c.appendChild(nd({id:'oau',x:50, y:70, w:152,icon:'🔑',name:'OAuth Handler',      type:'[Componente]',desc:'Fluxo Google OAuth2; criação de JWT com claims de permissão',th:'web',drill:'n4-oau',hint:'ver código'}));
   c.appendChild(nd({id:'mid',x:50, y:250,w:152,icon:'🛡️',name:'Auth Middleware',    type:'[Componente]',desc:'Valida JWT; injeta usuário; aplica permissões por rota',th:'web',drill:'n4-mid',hint:'ver código'}));
-  c.appendChild(nd({id:'isv',x:255,y:70, w:152,icon:'📋',name:'Incidente Service',  type:'[Componente]',desc:'Criação, transições, anexos do chamado; canal WEB/WHATSAPP/TELEGRAM/SIGNAL/ZABBIX',th:'api',drill:'n4-isv',hint:'ver código'}));
+  c.appendChild(nd({id:'isv',x:255,y:70, w:152,icon:'📋',name:'Incidente Service',  type:'[Componente]',desc:'Criação, transições, anexos do chamado; canal WEB, WHATSAPP, TELEGRAM, SIGNAL ou ZABBIX',th:'api',drill:'n4-isv',hint:'ver código'}));
   c.appendChild(nd({id:'sla',x:460,y:70, w:152,icon:'⏱️',name:'SLA Monitor',        type:'[Componente]',desc:'Calcula prazos por criticidade; dispara escalonamento',th:'api',drill:'n4-sla',hint:'ver código'}));
   // Zabbix Receiver — novo componente
   c.appendChild(nd({id:'zbr',x:665,y:70, w:175,icon:'📡',name:'Zabbix Receiver',   type:'[Componente]',desc:'Recebe webhook do Zabbix; valida token; cria incidente automaticamente',th:'zbx',drill:'n4-zbr',hint:'ver integração'}));
@@ -441,27 +469,27 @@ LEVELS['n3-api']=()=>{
   // Incidente Service → Auditoria Service
   ar(svg,cx(255,152),190,cx(255,152),250,'audita');
   // SLA Monitor → Incidente Service (escalonamento — vai para a esquerda)
-  ar(svg,cx(460,152),107,cx(255,152),107,'escalonamento');
+  ar(svg,460,135,407,135,'escala');
   // OAuth Handler → Usuario Service (upsert ao logar)
   ar(svg,202,120,665,280,'upsert usuário',true);
   // Auth Middleware → Usuario Service (consulta ativo)
-  ar(svg,202,310,cx(460,152),310,'verifica ativo');
+  ar(svg,126,380,536,380,'verifica ativo',430);
   // Auditoria Service → Email Notifier
-  ar(svg,cx(255,152),370,cx(50,152),440,'dispara');
+  ar(svg,cx(255,152),395,cx(50,152),440,'dispara');
   // Auditoria Service → WA Notifier
-  ar(svg,cx(255,152)+30,370,cx(255,152)+30,440,'dispara');
+  ar(svg,cx(255,152)+30,395,cx(255,152)+30,440,'dispara');
   // Ativo Service → OCR Adapter
-  ar(svg,cx(460,152),370,cx(460,152),440,'OCR');
+  ar(svg,cx(460,152),380,cx(460,152),440,'OCR');
   // Usuario Service → Email Notifier (notifica admin/usuário bloqueado)
-  ar(svg,cx(665,175),370,cx(50,152)+76,440,'notifica',true);
+  ar(svg,cx(665,175),410,cx(50,152)+76,440,'notifica',true);
   // Auditoria Service → Telegram Notifier
-  ar(svg,cx(255,152)+60,370,cx(665,175),440,'dispara',true);
+  ar(svg,cx(255,152)+60,395,cx(665,175),440,'dispara',true);
   // Incidente Service → Anexos
   ar(svg,407,170,430,620,'anexos');
   // Email Notifier → Anexos (lê arquivos para anexar)
   ar(svg,cx(50,152),560,330,690,'lê arquivos',true);
   // Zabbix Receiver → Incidente Service (laranja — vai para a esquerda, mesma linha)
-  ar(svg,665,120,407,120,'cria incidente',false,true);
+  ar(svg,665,212,407,212,'cria incidente',false,true);
   c.appendChild(svg);
   c.appendChild(leg([
     ['var(--web-f)','var(--web-s)','Auth — clicável'],
@@ -780,7 +808,12 @@ LEVELS['n4-apc']=()=>n4panel('API Client','Bot · Componente',`
 
 LEVELS['n4-was']=()=>n4panel('Senders — Telegram, WAHA, Signal e WA Cloud','Bot · Componente',`
   <div class="note tg">✈️ Todos têm a mesma interface (<code>enviar(chave, texto, botoes)</code>). <b>Telegram:</b> botões viram teclado de resposta; o pedido de contato vira <b>📱 Compartilhar meu número</b>.</div>
-  <div class="note sg">🔗🔵 <b>v7 — WAHA e Signal:</b> não há botões no WhatsApp Web nem no Signal, então as opções (os mesmos rótulos e ícones do Telegram) vão numa <b>enquete</b> logo abaixo da mensagem; tocar numa opção vale como tocar no botão, e responder com o número também funciona. Mostra "digitando…" enquanto processa. No Signal, <code>*negrito*</code> vira <code>**negrito**</code>. Sem janela de 24 h nem templates.</div>
+  <div class="note sg">🔗🔵 <b>v7 — WhatsApp (WAHA) e Signal:</b> as opções usam os mesmos rótulos e ícones do Telegram. Tocar numa opção vale como tocar no botão, e responder com o número também funciona. Mostra "digitando…" enquanto processa. Sem janela de 24 h nem templates.</div>
+  ${tbl(['Canal','Como as opções aparecem','Por quê'],[
+    ['Telegram','Botões (teclado de resposta)','Recurso nativo da Bot API'],
+    ['WhatsApp (WAHA)','<b>Lista</b>: botão "Ver opções" que abre as opções (<code>/api/sendList</code>); enquete se a lista falhar ou houver mais de 10 opções','O motor GOWS não envia botões (<code>sendButtons</code> → 501); a lista funciona. <code>WAHA_OPCOES=lista</code> (padrão) ou <code>enquete</code>'],
+    ['Signal','Enquete abaixo da mensagem; <code>*negrito*</code> vira <code>**negrito**</code>','O app não tem botões nem listas'],
+  ])}
   <div class="note off">O sender da Cloud API (abaixo) segue em modo mock: conta Meta bloqueada.</div>
   <h3>Responsabilidades</h3>
   <p style="font-size:11.5px;color:var(--muted);line-height:1.7">Envia mensagens de retorno ao usuário via WhatsApp Business API. Gerencia a janela de 24 horas do WhatsApp: dentro da janela, qualquer texto é permitido; fora dela, apenas templates aprovados pelo Meta.</p>
@@ -1371,12 +1404,14 @@ LEVELS['n4-waha']=()=>n4panel('WAHA Adapter — WhatsApp pela ponte WAHA','Bot �
     ['2','A API cria/inicia a sessão no WAHA já com o webhook <code>http://bot:8001/webhook/waha</code> (eventos <code>message.any</code> e <code>poll.vote</code>)'],
     ['3','Mensagem chega → <code>POST /webhook/waha</code> no bot (só a rede interna do Docker alcança; com <code>WAHA_HOOK_HMAC_KEY</code>, confere <code>X-Webhook-Hmac</code> HMAC-SHA512)'],
     ['4','Remetente sem cadastro → ignorado em silêncio. Com cadastro → mesmo Processor do Telegram'],
-    ['5','Resposta: <code>/api/sendText</code> + enquete (<code>/api/sendPoll</code>) com as opções; voto na enquete vale como botão'],
+    ['5','Resposta: <code>/api/sendText</code> + lista "Ver opções" (<code>/api/sendList</code>, o <code>rowId</code> é o rótulo); a escolha (<code>listResponseMessage</code>) vale como botão. Se a lista falhar: enquete (<code>/api/sendPoll</code>)'],
   ])}
   <h3>Detalhes</h3>
   ${tbl(['Tema','Comportamento'],[
     ['LID','Contas novas chegam com identificador LID; o telefone é resolvido por <code>/api/{sessão}/lids/{lid}</code>'],
-    ['Autoconversa','<code>BOT_AUTOCONVERSA=true</code>: com o bot no número de uma pessoa, ela usa o bot pela conversa "Você"; as respostas do próprio bot são reconhecidas e ignoradas'],
+    ['Autoconversa','<code>BOT_AUTOCONVERSA=true</code>: com o bot no número de uma pessoa, ela usa o bot pela conversa "Você". Só é atendido o que ela digita no celular (<code>source="app"</code>); tudo o que sai pela API do WAHA (<code>source="api"</code>: respostas do bot e notificações do worker) é ignorado'],
+    ['Laço corrigido (PR #14)','Antes, a notificação "🚨 Novo incidente…" para o grupo de atendimento caía na conversa "Você" do dono do número e virava outro chamado, que gerava outra notificação: cada chamado real criava três falsos'],
+    ['Botões','<code>/api/sendButtons</code> não é implementado no motor GOWS (501); por isso a lista'],
     ['Mídia','Áudio, foto, vídeo e documento baixados do WAHA (<code>WHATSAPP_DOWNLOAD_MEDIA=true</code>)'],
     ['Webhook duplicado','O webhook fica só na sessão; não usar também <code>WHATSAPP_HOOK_URL</code> (cada mensagem chegaria duas vezes)'],
     ['Porta','<code>127.0.0.1:3000</code> — painel do WAHA só nesta máquina'],
@@ -1393,7 +1428,8 @@ LEVELS['n4-sig']=()=>n4panel('Signal Adapter','Bot · Componente (bot/sinal.py) 
     ['4','Resposta: <code>POST /v2/send</code> + enquete (<code>/v1/polls</code>); voto vale como botão; "digitando…" por <code>/v1/typing-indicator</code>'],
   ])}
   ${tbl(['Tema','Comportamento'],[
-    ['Número do bot','<code>SIGNAL_NUMERO</code> ou descoberto em <code>/v1/accounts</code>'],
+    ['Número do bot','<code>SIGNAL_NUMERO</code> ou descoberto em <code>/v1/accounts</code>, que aceita os dois formatos: antigo (<code>["+55…"]</code>) e novo (<code>[{"number", "aci"}]</code>, PR #15)'],
+    ['<code>/tmp</code> em memória','No modo <code>native</code>, cada consulta extrai a libsignal (~200 MB) em <code>/tmp</code> e apaga: ~2,8 GB/min gravados. Com <code>tmpfs</code> (1 GB, <code>exec</code>), menos de 1 MB/min (PR #14)'],
     ['Anexos','<code>GET /v1/attachments/{id}</code> → Gerenciador de Anexos'],
     ['Autoconversa','Com <code>BOT_AUTOCONVERSA=true</code>, a pessoa dona da conta usa o bot pelas "Notas para mim"'],
     ['Formatação','<code>*negrito*</code> vira <code>**negrito**</code>'],
@@ -1411,7 +1447,8 @@ LEVELS['n4-vin']=()=>n4panel('Vínculo de Canais','API Backend · Componente (ro
     ['<code>/admin/canais/whatsapp/desconectar</code>','<span class="tag POST">POST</span>','Logout do número atual e QR novo; registrado na auditoria'],
     ['<code>/admin/canais/signal/qr</code>','<span class="tag GET">GET</span>','QR de vinculação do Signal (válido por pouco tempo)'],
   ])}
-  <div class="note">Erros: 503 se a ponte do WhatsApp estiver fora; 409 se o Signal não estiver configurado (<code>SIGNAL_URL</code>).</div>`);
+  <div class="note">Erros: 503 se a ponte do WhatsApp estiver fora; 409 se o Signal não estiver configurado (<code>SIGNAL_URL</code>).</div>
+  <div class="note">PR #15: a imagem nova do <code>signal-cli-rest-api</code> passou a devolver as contas como objetos (<code>{"number", "aci"}</code>), e a tela dava erro 500 ao mascarar os números. Agora aceita os dois formatos.</div>`);
 
 LEVELS['n4-dep']=()=>n4panel('Implantação — Docker Compose e instalador','N2 · Implantação · v7',`
   <p style="font-size:11.5px;color:var(--muted);line-height:1.7">Tudo roda em contêineres; na máquina só é preciso o Docker. Projeto com nome fixo <code>cesup</code> (rede <code>cesup_default</code> em qualquer pasta).</p>
@@ -1423,7 +1460,7 @@ LEVELS['n4-dep']=()=>n4panel('Implantação — Docker Compose e instalador','N2
     ['<code>bot</code>','Python/FastAPI (build)','interna :8001','Telegram, WAHA, Signal; Whisper local'],
     ['<code>db</code> · <code>redis</code>','postgres:16-alpine · redis:7-alpine','internas','Healthchecks'],
     ['<code>waha</code>','devlikeapro/waha','127.0.0.1:3000','Perfil <code>whatsapp-web</code>'],
-    ['<code>signal</code>','bbernhard/signal-cli-rest-api','127.0.0.1:8090','Perfil <code>signal</code>'],
+    ['<code>signal</code>','bbernhard/signal-cli-rest-api','127.0.0.1:8090','Perfil <code>signal</code>; <code>/tmp</code> em memória (<code>tmpfs</code>)'],
   ])}
   <div class="note">Todos com <code>restart: unless-stopped</code>: voltam sozinhos quando o Docker volta (PR #11). Perfis opcionais ligados por <code>COMPOSE_PROFILES=whatsapp-web,signal</code>.</div>
   <h3>Instalador (PR #12)</h3>
@@ -1441,17 +1478,18 @@ LEVELS['n4-dep']=()=>n4panel('Implantação — Docker Compose e instalador','N2
   ])}
   <h3>Zabbix de teste (zabbix/)</h3>
   <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-top:8px">Stack separada <code>zabbix-local</code> (zabbix-db, zabbix-server, zabbix-web em <code>ZABBIX_PORTA</code>, padrão 127.0.0.1:8081) ligada à rede <code>cesup_default</code>. A configuração (webhook, ação, host de teste) roda em contêiner: <code>docker compose -f zabbix/docker-compose.yml run --rm zabbix-setup</code>, sem Python na máquina.</p>
+  <div class="note off">⚠️ <b>Disco no Windows:</b> o disco virtual do Docker (<code>docker_data.vhdx</code>) só cresce. O vaivém do Signal em <code>/tmp</code> o levou a 448 GB antes da correção; para devolver o espaço ao Windows é preciso compactá-lo com o Docker parado (<code>diskpart</code> → <code>compact vdisk</code>). No Linux o espaço volta na hora.</div>
   <div class="note">Testado do zero em Linux (Docker-in-Docker) e sobre a instalação existente no Windows. No Linux, o Docker publica portas por cima do <code>ufw</code>/<code>firewalld</code>: restrinja pelo <code>.env</code> (<code>PAINEL_PORTA=127.0.0.1:8080</code>).</div>`);
 
 // ── Changelog ────────────────────────────────────────────────────────────────
 LEVELS['changelog']=()=>n4panel('Changelog — C4 Model','Histórico de correções e atualizações',`
 
-  <h3>v7.0 — Multicanal, vínculo por QR e instalador (24/11/2026)</h3>
+  <h3>v7.0 — Multicanal, vínculo por QR e instalador (01/12/2026)</h3>
   <p style="font-size:11px;color:var(--muted);line-height:1.7">O WhatsApp voltou a funcionar (pela ponte WAHA, sem a Meta), o Signal virou canal, os números do bot passaram a ser vinculados pelo painel e a implantação ganhou instalador e reinício automático. Base: a versão final v6.1.</p>
   ${tbl(['Nível','Mudança'],[
     ['N1','<b>WhatsApp</b> ativo pela ponte WAHA; <b>Signal</b> novo; <b>WhatsApp Cloud API</b> separada como desligada'],
     ['N2','Novos contêineres <b>waha</b> e <b>signal</b>; bot multicanal; Interface Web com Bootstrap 5; caixa <b>Implantação</b> (9 contêineres, restart, instalador)'],
-    ['N3-Bot','Novos: <b>WAHA Adapter</b> e <b>Signal Adapter</b>; Senders com enquete; Remetente Checker ignora sem cadastro em silêncio'],
+    ['N3-Bot','Novos: <b>WAHA Adapter</b> e <b>Signal Adapter</b>; Senders com lista (WhatsApp) e enquete (Signal); Remetente Checker ignora sem cadastro em silêncio; autoconversa só atende o digitado no celular'],
     ['N3-API','<b>WhatsApp Notifier</b> pela ponte WAHA; novo <b>Vínculo de Canais</b> (QR codes); canal SIGNAL'],
     ['N3-Web','Admin → Canais com QR codes; Perfil identifica no WhatsApp/Signal/Telegram; badge Signal'],
     ['N4','Novas páginas: WAHA Adapter, Signal Adapter, Vínculo de Canais, Implantação. Atualizadas: Webhook Receiver, Remetente Checker, Senders, WhatsApp Notifier, Perfil, Notificações WS (ws-relay), Incidentes, Admin, WhatsApp (Cloud API x WAHA), Vídeos'],
@@ -1464,9 +1502,12 @@ LEVELS['changelog']=()=>n4panel('Changelog — C4 Model','Histórico de correç�
     ['#11','Contêineres voltam sozinhos quando o Docker reinicia (<code>restart: unless-stopped</code>)'],
     ['#12','Instalador para Windows e Linux, tudo em contêineres; vídeo de apresentação; log do bot com os 4 últimos dígitos'],
     ['#13','ws-relay reconecta quando o Redis cai ou reinicia'],
+    ['#14','Notificação na conversa "Você" não vira chamado (laço); Signal com <code>/tmp</code> em memória (~2,8 GB/min enchiam o disco)'],
+    ['#15','Tela Canais: formato novo de contas do Signal (erro 500)'],
+    ['#16','WhatsApp: opções em lista "Ver opções" no lugar da enquete (enquete se a lista falhar)'],
   ])}
   ${tbl(['Item','Valor'],[
-    ['Testes automatizados','175 (eram 153 na v6.1)'],
+    ['Testes automatizados','179 (eram 153 na v6.1)'],
     ['Canais de entrada','Telegram, WhatsApp (WAHA), Signal, Web, Zabbix; WhatsApp Cloud API desligada'],
     ['Canais de notificação','E-mail, Telegram, WhatsApp (WAHA), WebSocket'],
   ])}

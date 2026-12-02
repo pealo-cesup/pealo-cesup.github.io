@@ -18,7 +18,7 @@ Site estático (HTML + CSS, publicado pelo GitHub Pages) do **Sistema de Registr
 10. Bot multicanal: Telegram, WhatsApp e Signal (19/11)
 11. Vincular o bot pelo painel (19/11)
 12. Apresentação em vídeo (20/11)
-13. C4 Model v7.0 (24/11)
+13. C4 Model v7.0 (01/12)
 
 Código do sistema: <https://github.com/douglaslautert/cesup_incidentes>
 
