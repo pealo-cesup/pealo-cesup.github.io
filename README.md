@@ -4,7 +4,7 @@
 
 > *Pealo* é o laço gaúcho lançado nas patas dianteiras do animal em disparada. A PEALO segura o incidente antes que ele se espalhe e devolve o serviço à normalidade.
 
-Site estático (HTML + CSS, publicado pelo GitHub Pages) do **Sistema de Registro de Incidentes do datacenter**. A definição em vigor é a **v7.0** (C4 Model), sobre a versão final v6.1. As apresentações anteriores aparecem como trajetória:
+Site estático (HTML + CSS, publicado pelo GitHub Pages) do **Sistema de Registro de Incidentes do datacenter**. A definição em vigor é a **v7.1** (C4 Model), sobre a versão final v6.1. As apresentações anteriores aparecem como trajetória:
 
 1. Registro de Incidentes com IA (27/10)
 2. Sistema de Registro de Incidentes (27/10)
@@ -19,6 +19,7 @@ Site estático (HTML + CSS, publicado pelo GitHub Pages) do **Sistema de Registr
 11. Vincular o bot pelo painel (19/11)
 12. Apresentação em vídeo (20/11)
 13. C4 Model v7.0 (01/12)
+14. C4 Model v7.1 (04/12)
 
 Código do sistema: <https://github.com/douglaslautert/cesup_incidentes>
 
@@ -28,7 +29,8 @@ Código do sistema: <https://github.com/douglaslautert/cesup_incidentes>
 index.html            página
 assets/style.css      estilos
 assets/logo.svg       logo (laço em volta de um servidor)
-assets/c4-v7.0.html   C4 Model v7.0 interativo (em vigor)
+assets/c4-v7.1.html   C4 Model v7.1 interativo (em vigor)
+assets/c4-v7.0.html   C4 Model v7.0 interativo (histórico)
 assets/c4-v6.1.html   C4 Model v6.1 interativo (histórico)
 assets/simulacao.mp4  apresentação narrada (história + simulação)
 assets/simulacao.vtt  legendas da apresentação
